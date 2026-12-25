@@ -326,12 +326,13 @@ impl Engine {
                     if buffer.len() < total {
                         break;
                     }
-                    if control & 0x20 != 0
-                        && crc(&buffer[..end])
-                            != u16::from_le_bytes([buffer[end], buffer[end + 1]])
-                    {
-                        offset += 1;
-                        continue;
+                    if control & 0x20 != 0 {
+                        // Some firmware (CMF Buds Pro 2, B195) checksums only the payload in replies
+                        let sum = u16::from_le_bytes([buffer[end], buffer[end + 1]]);
+                        if crc(&buffer[..end]) != sum && crc(&buffer[8..end]) != sum {
+                            offset += 1;
+                            continue;
+                        }
                     }
                     let command = u16::from_le_bytes([buffer[3], buffer[4]]) | 0x8000;
                     let sequence = buffer[7];

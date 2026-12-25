@@ -3,7 +3,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QFrame, QLabel,
     QPushButton, QCheckBox, QComboBox, QSpinBox, QSlider, QHBoxLayout, QVBoxLayout,
     QScrollArea, QStackedWidget, QLineEdit, QMessageBox, QSystemTrayIcon, QMenu,
-    QSizePolicy, QGridLayout, QTabWidget, QDialog, QDialogButtonBox, QListWidget,
+    QSizePolicy, QGridLayout, QBoxLayout, QTabWidget, QDialog, QDialogButtonBox, QListWidget,
     QListWidgetItem, QInputDialog, QProgressBar)
 
 from .backend import Worker, MAC
@@ -87,10 +87,10 @@ class BudsArt(QWidget):
         else:
             for part, x in (("left", 8), ("right", 126)):
                 image = self.images[part]
-                source = QRectF(127, 44, 258, 424) if self.model in ("B172", "B187") else QRectF(image.rect())
+                source = QRectF(127, 44, 258, 424) if self.model in ("B172", "B187", "B195") else QRectF(image.rect())
                 p.drawPixmap(QRectF(x, 20, 100, 164), image, source)
             image = self.images["case"]
-            source = QRectF(64, 64, 384, 384) if self.model in ("B172", "B187") else QRectF(image.rect())
+            source = QRectF(64, 64, 384, 384) if self.model in ("B172", "B187", "B195") else QRectF(image.rect())
             p.drawPixmap(QRectF(244, 14, 174, 174), image, source)
 
 
@@ -128,7 +128,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Nothing X")
         self.resize(1120, 850)
-        self.setMinimumSize(880, 700)
+        self.setMinimumSize(640, 480)
         self.settings = QSettings("NothingXLinux", "NothingXLinux")
         preferences = read_preferences()
         self.theme_name = str(preferences.get("theme", DEFAULT_THEME))
@@ -282,7 +282,11 @@ class MainWindow(QMainWindow):
         content.addWidget(self.pages, 1)
         self.status_text = label("", "muted")
         content.addWidget(self.status_text)
-        column.addWidget(container, 1, Qt.AlignmentFlag.AlignHCenter)
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(container, 100)
+        row.addStretch()
+        column.addLayout(row, 1)
         base.addLayout(column, 1)
         self.address = QLineEdit(str(read_preferences().get("address", self.settings.value("address", ""))))
         self.address.setPlaceholderText("AA:BB:CC:DD:EE:FF")
@@ -367,6 +371,7 @@ class MainWindow(QMainWindow):
         mode_row.addWidget(spatial, 1)
         self.feature_cards["spatial"] = spatial
         box.addLayout(mode_row)
+        self.flow_rows = [mode_row]
         sound_row = QHBoxLayout()
         eq, e = card("Equalizer")
         self.eq_select = QComboBox()
@@ -406,6 +411,8 @@ class MainWindow(QMainWindow):
         sound_row.addWidget(everyday, 1)
         self.playback_card = everyday
         box.addLayout(sound_row)
+        self.flow_rows.append(sound_row)
+        self.hero_layout = hero_layout
         presets, p = card("Your sound presets")
         preset_row = QHBoxLayout()
         self.preset_select = QComboBox()
@@ -421,6 +428,21 @@ class MainWindow(QMainWindow):
         p.addLayout(preset_row)
         box.addWidget(presets)
         box.addStretch()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.reflow()
+
+    def reflow(self):
+        if not hasattr(self, "flow_rows"):
+            return
+        narrow = self.width() < 1120
+        direction = QBoxLayout.Direction.TopToBottom if narrow else QBoxLayout.Direction.LeftToRight
+        for layout in (*self.flow_rows, self.hero_layout):
+            layout.setDirection(direction)
+        compact = self.width() < 820
+        self.theme_shortcut.setVisible(not compact)
+        self.hero_status.setVisible(not compact)
 
     def toggle_row(self, layout, key, title, detail):
         container = QWidget()

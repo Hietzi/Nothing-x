@@ -47,6 +47,7 @@ class Service(QObject):
         self.battery_cache = {}
         self.connect_attempt = 0
         self.ports = deque()
+        self.port = self.preferred = 0
         self.deadline = 0
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
@@ -146,7 +147,22 @@ class Service(QObject):
         save_preferences(address=self.address)
         self.ports = deque([channel] if channel else [15, 16, 17, *range(1, 15), *range(18, 31)])
         self.status("connecting", "Connecting…")
+        self.preferred = 0
+        if not channel and sys.platform == "linux":
+            self.preferred = self.lookup_channel()
+            if self.preferred:
+                self.ports = deque([self.preferred, *(p for p in self.ports if p != self.preferred)])
         self.next_port()
+
+    def lookup_channel(self):
+        from .sdp import find_channel
+        try:
+            found = find_channel(self.address)
+            print(f"SDP: control channel {found or 'not listed'}", flush=True)
+            return found
+        except OSError as error:
+            print(f"SDP lookup failed: {error}", flush=True)
+            return 0
 
     def next_port(self):
         from PySide6.QtBluetooth import QBluetoothAddress, QBluetoothServiceInfo, QBluetoothSocket
@@ -169,7 +185,8 @@ class Service(QObject):
         else:
             socket = QBluetoothSocket(QBluetoothServiceInfo.Protocol.RfcommProtocol, self)
         self.transport = socket
-        self.deadline = time.monotonic() + 1.2
+        self.port = port
+        self.deadline = time.monotonic() + (5 if port == self.preferred else 1.5)
         socket.connected.connect(lambda s=socket: self.socket_connected(s))
         socket.readyRead.connect(lambda s=socket: self.socket_read(s))
         socket.errorOccurred.connect(lambda error, s=socket: self.socket_error(s))
@@ -186,12 +203,13 @@ class Service(QObject):
 
         def handshake(frame):
             if frame is None:
+                print(f"Channel {self.port}: connected, but no handshake reply", flush=True)
                 self.next_port()
                 return
             self.request("packet", command=0xF001, payload=[], timeout=.18, urgent=True,
                          callback=lambda _: self.request("read", key="model", urgent=True, callback=self.model_read))
 
-        self.request("packet", command=0xC001, payload=[], timeout=.8, callback=handshake)
+        self.request("packet", command=0xC001, payload=[], timeout=2 if self.port == self.preferred else .8, callback=handshake)
 
     def model_read(self, frame):
         if self.phase != "connecting":
@@ -214,6 +232,7 @@ class Service(QObject):
         if socket is not self.transport:
             return
         if self.phase == "connecting":
+            print(f"Channel {self.port}: {socket.errorString()}", flush=True)
             self.next_port()
         else:
             self.disconnect(socket.errorString())

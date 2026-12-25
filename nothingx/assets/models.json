@@ -378,6 +378,64 @@
       "locally_tested": false
     },
     {
+      "id": "B195",
+      "name": "CMF Buds Pro 2",
+      "kind": "earbuds",
+      "artwork": "cmf-buds-pro-2",
+      "features": [
+        "battery",
+        "anc",
+        "eq",
+        "bass",
+        "spatial",
+        "in_ear",
+        "low_latency",
+        "dual",
+        "codec",
+        "find"
+      ],
+      "anc_modes": [
+        "Off",
+        "Transparency",
+        "High",
+        "Mid",
+        "Low",
+        "Adaptive"
+      ],
+      "eq_presets": [
+        {
+          "name": "Dirac Opteo",
+          "value": 0
+        },
+        {
+          "name": "Rock",
+          "value": 1
+        },
+        {
+          "name": "Electronic",
+          "value": 2
+        },
+        {
+          "name": "Pop",
+          "value": 3
+        },
+        {
+          "name": "Enhance vocals",
+          "value": 4
+        },
+        {
+          "name": "Classical",
+          "value": 5
+        }
+      ],
+      "eq_read": 49232,
+      "eq_write": 61469,
+      "eq_index": 1,
+      "bass_max": 5,
+      "ring_legacy": false,
+      "locally_tested": true
+    },
+    {
       "id": "B172",
       "name": "CMF Buds Pro 2",
       "kind": "earbuds",
